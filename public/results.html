@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Results - Resume Analyzer</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h2 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        /* Score Circle */
+        .score-container {
+            text-align: center;
+            margin: 30px 0;
+        }
+        .score-circle {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: conic-gradient(#4CAF50 0deg, #ff4444 360deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 15px;
+            transition: all 0.3s;
+        }
+        .score-inner {
+            width: 130px;
+            height: 130px;
+            background: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            font-weight: bold;
+            color: #333;
+        }
+        .score-label {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        /* Sections */
+        .section {
+            margin-bottom: 30px;
+        }
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        /* Skills Tags */
+        .skills-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .skill-tag {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .missing-tag {
+            background: linear-gradient(135deg, #ff4444 0%, #cc0000 100%);
+        }
+        
+        /* Job Roles */
+        .role-card {
+            background: #f8f9ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+        .role-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        .role-match {
+            color: #667eea;
+            font-weight: 600;
+        }
+        .role-desc {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        /* Suggestions */
+        .suggestion-item {
+            background: #fff3e0;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            color: #333;
+            border-left: 4px solid #ff9800;
+        }
+        
+        /* Button */
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+        
+        .filename {
+            text-align: center;
+            color: #999;
+            font-size: 12px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>📊 Your ATS Score</h2>
+        <p class="subtitle">Based on job description requirements</p>
+        
+        <!-- Score Circle -->
+        <div class="score-container">
+            <div class="score-circle" id="scoreCircle">
+                <div class="score-inner" id="scoreText">0%</div>
+            </div>
+            <div class="score-label">ATS Compatibility Score</div>
+        </div>
+        
+        <!-- Matched Skills -->
+        <div class="section">
+            <div class="section-title">✅ Matched Skills</div>
+            <div class="skills-container" id="matchedSkills"></div>
+        </div>
+        
+        <!-- Missing Skills -->
+        <div class="section">
+            <div class="section-title">❌ Missing Skills</div>
+            <div class="skills-container" id="missingSkills"></div>
+        </div>
+        
+        <!-- Suitable Job Roles -->
+        <div class="section">
+            <div class="section-title">🎯 You're a Good Fit For</div>
+            <div id="jobRoles"></div>
+        </div>
+        
+        <!-- Suggestions -->
+        <div class="section">
+            <div class="section-title">💡 Suggestions to Improve</div>
+            <div id="suggestions"></div>
+        </div>
+        
+        <!-- Filename -->
+        <div class="filename" id="filename"></div>
+        
+        <!-- Button -->
+        <button onclick="window.location.href='upload.html'">Analyze Another Resume</button>
+    </div>
+
+    <script>
+        // Load results from localStorage
+        const resultData = JSON.parse(localStorage.getItem('analysisResult'));
+        
+        if (!resultData) {
+            alert('No analysis found. Please analyze a resume first.');
+            window.location.href = 'upload.html';
+        }
+        
+        // Animate score
+        let score = 0;
+        const targetScore = resultData.matchScore || 0;
+        const scoreCircle = document.getElementById('scoreCircle');
+        const scoreText = document.getElementById('scoreText');
+        
+        const interval = setInterval(() => {
+            if (score < targetScore) {
+                score++;
+                
+                // Change color based on score
+                let color = '#ff4444'; // Red for low
+                if (score >= 80) color = '#4CAF50'; // Green for high
+                else if (score >= 60) color = '#ff9800'; // Orange for medium
+                
+                const degrees = (score / 100) * 360;
+                scoreCircle.style.background = `conic-gradient(${color} ${degrees}deg, #f0f0f0 ${degrees}deg)`;
+                scoreText.textContent = score + '%';
+            } else {
+                clearInterval(interval);
+            }
+        }, 20);
+        
+        // Display matched skills
+        const matchedContainer = document.getElementById('matchedSkills');
+        if (resultData.skillsFound && resultData.skillsFound.length > 0) {
+            resultData.skillsFound.forEach(skill => {
+                const tag = document.createElement('span');
+                tag.className = 'skill-tag';
+                tag.textContent = skill;
+                matchedContainer.appendChild(tag);
+            });
+        } else {
+            matchedContainer.innerHTML = '<span class="skill-tag">No skills detected</span>';
+        }
+        
+        // Display missing skills
+        const missingContainer = document.getElementById('missingSkills');
+        if (resultData.missingSkills && resultData.missingSkills.length > 0) {
+            resultData.missingSkills.forEach(skill => {
+                const tag = document.createElement('span');
+                tag.className = 'skill-tag missing-tag';
+                tag.textContent = skill;
+                missingContainer.appendChild(tag);
+            });
+        } else {
+            missingContainer.innerHTML = '<span class="skill-tag" style="background: #4CAF50;">No missing skills!</span>';
+        }
+        
+        // Display job roles
+        const rolesContainer = document.getElementById('jobRoles');
+        if (resultData.suitableRoles && resultData.suitableRoles.length > 0) {
+            resultData.suitableRoles.forEach(role => {
+                const card = document.createElement('div');
+                card.className = 'role-card';
+                card.innerHTML = `
+                    <div class="role-name">${role.role}</div>
+                    <div class="role-match">${role.match}% match (${role.matchedSkills}/${role.totalSkills} skills)</div>
+                    <div class="role-desc">${role.description}</div>
+                `;
+                rolesContainer.appendChild(card);
+            });
+        } else {
+            rolesContainer.innerHTML = '<p>No matching roles found</p>';
+        }
+        
+        // Display suggestions
+        const suggestionsContainer = document.getElementById('suggestions');
+        if (resultData.suggestions && resultData.suggestions.length > 0) {
+            resultData.suggestions.forEach(suggestion => {
+                const div = document.createElement('div');
+                div.className = 'suggestion-item';
+                div.textContent = suggestion;
+                suggestionsContainer.appendChild(div);
+            });
+        }
+        
+        // Display filename
+        if (resultData.filename) {
+            document.getElementById('filename').textContent = `Analyzed: ${resultData.filename}`;
+        }
+    </script>
+</body>
+</html>

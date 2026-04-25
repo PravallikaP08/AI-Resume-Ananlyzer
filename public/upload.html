@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Resume Analyzer</title>
+    <!-- Add Axios CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 500px;
+        }
+        h2 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .upload-area {
+            border: 2px dashed #667eea;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            margin-bottom: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-area:hover {
+            background: #f8f9ff;
+            border-color: #764ba2;
+        }
+        .upload-area input {
+            display: none;
+        }
+        .file-name {
+            margin-top: 10px;
+            color: #667eea;
+            font-weight: 600;
+        }
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 14px;
+            margin-bottom: 20px;
+            resize: vertical;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+        button:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        .loader {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .loader::after {
+            content: '';
+            display: inline-block;
+            width: 30px;
+            height: 30px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .error {
+            color: #f44336;
+            text-align: center;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>📄 Resume Analyzer</h2>
+        <p class="subtitle">Upload your resume and paste job description</p>
+        
+        <!-- Upload Area -->
+        <div class="upload-area" id="dropArea" onclick="document.getElementById('resumeFile').click()">
+            <div>📎 Drag & Drop or Click to Upload</div>
+            <div style="font-size: 12px; color: #999; margin-top: 5px;">PDF only (Max 5MB)</div>
+            <input type="file" id="resumeFile" accept=".pdf">
+            <div class="file-name" id="fileName">No file selected</div>
+        </div>
+        
+        <!-- Job Description -->
+        <textarea id="jobDescription" placeholder="Paste Job Description Here..."></textarea>
+        
+        <!-- Analyze Button -->
+        <button onclick="analyzeResume()" id="analyzeBtn">Analyze Resume</button>
+        
+        <!-- Loader -->
+        <div class="loader" id="loader"></div>
+        
+        <!-- Error Message -->
+        <div class="error" id="error"></div>
+    </div>
+
+    <script>
+        // Show filename when selected
+        document.getElementById('resumeFile').addEventListener('change', function(e) {
+            if (this.files[0]) {
+                document.getElementById('fileName').textContent = this.files[0].name;
+                document.getElementById('fileName').style.color = '#667eea';
+            }
+        });
+
+        // Drag and drop handlers
+        const dropArea = document.getElementById('dropArea');
+        
+        dropArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropArea.style.background = '#f0f3ff';
+        });
+        
+        dropArea.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropArea.style.background = 'white';
+        });
+        
+        dropArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropArea.style.background = 'white';
+            
+            const file = e.dataTransfer.files[0];
+            if (file && file.type === 'application/pdf') {
+                document.getElementById('resumeFile').files = e.dataTransfer.files;
+                document.getElementById('fileName').textContent = file.name;
+            } else {
+                alert('Please upload a PDF file');
+            }
+        });
+
+        // ============================================
+        // MAIN FUNCTION - USING AXIOS
+        // ============================================
+        async function analyzeResume() {
+            // Get form data
+            const fileInput = document.getElementById('resumeFile');
+            const jobDescription = document.getElementById('jobDescription').value;
+            const loader = document.getElementById('loader');
+            const button = document.getElementById('analyzeBtn');
+            const errorDiv = document.getElementById('error');
+            
+            // Clear previous error
+            errorDiv.textContent = '';
+            
+            // Validate inputs
+            if (!fileInput.files[0]) {
+                errorDiv.textContent = '❌ Please select a resume file';
+                return;
+            }
+            
+            if (!jobDescription.trim()) {
+                errorDiv.textContent = '❌ Please paste the job description';
+                return;
+            }
+            
+            // Show loader and disable button
+            loader.style.display = 'block';
+            button.disabled = true;
+            
+            // Create FormData object to send file + text
+            const formData = new FormData();
+            formData.append('resume', fileInput.files[0]);
+            formData.append('jobDescription', jobDescription);
+            
+            try {
+                // ============================================
+                // SEND DATA TO BACKEND USING AXIOS
+                // ============================================
+                console.log('📤 Sending data to backend...');
+                
+                const response = await axios.post('http://localhost:5000/analyze', formData, {
+                    headers: {
+                        'Content-Type': 'multipart/form-data'
+                    }
+                });
+                
+                console.log('📥 Response received:', response.data);
+                
+                // Check if successful
+                if (response.data.success) {
+                    // Store results in localStorage
+                    localStorage.setItem('analysisResult', JSON.stringify(response.data));
+                    
+                    // Redirect to results page
+                    window.location.href = 'results.html';
+                } else {
+                    errorDiv.textContent = '❌ ' + (response.data.error || 'Analysis failed');
+                }
+                
+            } catch (error) {
+                console.error('❌ Error:', error);
+                
+                // Handle different types of errors
+                if (error.response) {
+                    // Server responded with error
+                    errorDiv.textContent = '❌ Server error: ' + (error.response.data.error || 'Unknown error');
+                } else if (error.request) {
+                    // Request made but no response
+                    errorDiv.textContent = '❌ Cannot connect to server. Make sure backend is running on port 5000';
+                } else {
+                    // Something else
+                    errorDiv.textContent = '❌ Error: ' + error.message;
+                }
+            } finally {
+                // Hide loader and enable button
+                loader.style.display = 'none';
+                button.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
